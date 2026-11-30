@@ -6,6 +6,7 @@ import {
   AccountError, linkError, loadSession, Session, sessionFromLink, signOut, syncProgress, validSession,
 } from './src/data/account';
 import { Account } from './src/screens/Account';
+import { Words } from './src/screens/Words';
 import { mergeProgress } from './src/engine/merge';
 import { CEFR_LEVELS, LevelTotals, levelTotals, loadWords } from './src/data/words';
 import { FocusPicker, focusName } from './src/screens/FocusPicker';
@@ -35,7 +36,7 @@ function testParam(): boolean | null {
   if (v === null) return null;
   return v !== 'off' && v !== '0';
 }
-type Screen = { name: 'home' } | { name: 'focus' } | { name: 'account'; login?: boolean } | { name: 'lesson'; words: Word[] } | { name: 'review'; ids: CardId[] };
+type Screen = { name: 'home' } | { name: 'focus' } | { name: 'account'; login?: boolean } | { name: 'words' } | { name: 'lesson'; words: Word[] } | { name: 'review'; ids: CardId[] };
 
 export default function App() {
   const [words, setWords] = useState<Word[] | null>(null);
@@ -246,6 +247,8 @@ export default function App() {
     );
   } else if (!o || !progress) {
     body = <View style={styles.center}><ActivityIndicator color={color.ink} /></View>;
+  } else if (screen.name === 'words') {
+    body = <Words words={byKey} progress={progress} now={now} onBack={() => setScreen({ name: 'home' })} />;
   } else if (screen.name === 'account') {
     body = (
       <Account session={session} recovery={recovery} lastSync={lastSync} syncing={syncing} syncError={syncError}
@@ -342,6 +345,8 @@ export default function App() {
         ) : null}
         account={{ email: session?.email ?? null, syncing, error: syncError }}
         onAccount={() => { setMessage(null); setScreen({ name: 'account' }); }}
+        learnedCount={progress.learned.filter((k) => byKey.has(k)).length}
+        onWords={() => { setMessage(null); setNow(Date.now()); setScreen({ name: 'words' }); }}
         onDailyNew={(n) => { save(setDailyNew(progressRef.current ?? progress, n)); setNow(Date.now()); }}
         onReset={async () => {
           await remove(PROGRESS_KEY);

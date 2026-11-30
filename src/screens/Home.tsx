@@ -23,6 +23,9 @@ type Props = {
   account: { email: string | null; syncing: boolean; error: string | null };
   onAccount: () => void;
   onDailyNew: (n: number) => void;
+  /** Words that had their lesson (all types), for the "Your words" button. */
+  learnedCount: number;
+  onWords: () => void;
 };
 
 function untilText(ts: number | null, now = Date.now()): string {
@@ -36,7 +39,7 @@ function untilText(ts: number | null, now = Date.now()): string {
 
 const CEFR = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 
-export function Home({ o, typeTotal, focusLabel, onChangeFocus, openLevels, offline, message, kofiNudge, onLesson, onReview, onReset, testPanel, account, onAccount, onDailyNew }: Props) {
+export function Home({ o, typeTotal, focusLabel, onChangeFocus, openLevels, offline, message, kofiNudge, onLesson, onReview, onReset, testPanel, account, onAccount, onDailyNew, learnedCount, onWords }: Props) {
   const [confirmReset, setConfirmReset] = useState(false);
   const lessonCount = Math.min(LESSON_BATCH, o.lessonsAvailable.length);
   const passedInLevel = PASS_PER_LEVEL - o.toNextLevel;
@@ -132,6 +135,11 @@ export function Home({ o, typeTotal, focusLabel, onChangeFocus, openLevels, offl
             </View>
           </View>
         </View>
+
+        {learnedCount ? (
+          <Button kind="quiet" onPress={onWords}
+            label={`All learned words (${learnedCount})`} style={{ marginTop: -8 }} />
+        ) : null}
 
         <View style={styles.cefr}>
           {CEFR.map((cefr) => {
