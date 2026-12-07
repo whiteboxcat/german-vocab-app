@@ -11,7 +11,7 @@ import { mergeProgress } from './src/engine/merge';
 import { CEFR_LEVELS, LevelTotals, levelTotals, loadWords } from './src/data/words';
 import { FocusPicker, focusName } from './src/screens/FocusPicker';
 import {
-  allDueNow, answerCard, completeLesson, emptyProgress, focusWords, LESSON_BATCH, overview, setDailyNew, setFocus, skipTime,
+  allDueNow, answerCard, completeLesson, emptyProgress, focusWords, LESSON_BATCH, nextLevelReady, overview, setDailyNew, setFocus, skipTime,
 } from './src/engine/progress';
 import { CardId, Progress, Word, wordKey } from './src/engine/types';
 import { Home } from './src/screens/Home';
@@ -218,7 +218,7 @@ export default function App() {
         setWords(r.words);
         save({ ...(progressRef.current ?? p0), openLevels: levels });
         setMessage(why === 'finished'
-          ? `You've had every ${open[open.length - 1]} word. ${next} is open now.`
+          ? `You've learned most of ${open[open.length - 1]}. ${next} words now mix in with the ones left.`
           : `${next} is open now (test mode).`);
       })
       .catch(() => setMessage(`Couldn't download the ${next} words yet. They'll load next time you're online.`))
@@ -228,7 +228,7 @@ export default function App() {
   // Every word of the open levels has had its lesson → download and open the next level.
   useEffect(() => {
     if (!o || !progress || !progress.focus || screen.name !== 'home') return;
-    if (o.total === 0 || o.learned < o.total) return;
+    if (!nextLevelReady(o, progress.openLevels ?? ['A1']) && !(o.total > 0 && o.learned >= o.total)) return;
     openNextLevel('finished');
   }, [o, progress, screen.name, openNextLevel]);
 

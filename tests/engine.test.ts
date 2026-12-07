@@ -6,7 +6,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { check, facetsFor, promptFor } from '../src/engine/cards';
 import { intervalDays, LEARNING_STEPS, review, newCardAfterLesson } from '../src/engine/fsrs';
 import {
-  allDueNow, answerCard, completeLesson, emptyProgress, focusWords, overview, PASS_PER_LEVEL, RESUME_PER_DAY, setFocus, shuffleQueue, skipTime, DAILY_NEW_DEFAULT, REVIEW_CAP, setDailyNew,
+  allDueNow, answerCard, completeLesson, emptyProgress, focusWords, overview, PASS_PER_LEVEL, RESUME_PER_DAY, setFocus, shuffleQueue, skipTime, DAILY_NEW_DEFAULT, REVIEW_CAP, setDailyNew, nextLevelReady,
 } from '../src/engine/progress';
 import { Noun, Progress, Verb, Word } from '../src/engine/types';
 import { mergeProgress, sameLearning } from '../src/engine/merge';
@@ -255,6 +255,24 @@ test('merge: two devices never lose work', () => {
   // ...but learning done after the reset is kept
   const after = { ...completeLesson(fresh, tisch, t0 + 4 * day), updatedAt: t0 + 4 * day };
   assert.equal(mergeProgress(fresh, after).learned.length, 1);
+});
+
+test('next CEFR level opens at 80%, and common words of it mix in', () => {
+  const now = Date.UTC(2026, 11, 7);
+  const a1: Word[] = Array.from({ length: 10 }, (_, i) => ({ ...tisch, id: `A${i}`, lemma: `Aword${i}`, level: 'A1', rank: 100 + i * 1000 }));
+  const a2: Word[] = Array.from({ length: 10 }, (_, i) => ({ ...tisch, id: `B${i}`, lemma: `Bword${i}`, level: 'A2', rank: 50 + i * 1000 }));
+  let p = emptyProgress(now);
+  for (const w of a1.slice(0, 7)) p = completeLesson(p, w, now);
+  assert.equal(nextLevelReady(overview(a1, p, now), ['A1']), false, '70% is not enough');
+  p = completeLesson(p, a1[7], now);
+  assert.equal(nextLevelReady(overview(a1, p, now), ['A1']), true, '80% opens A2');
+  // the same rule carries on: A2 → B1
+  assert.equal(nextLevelReady(overview([...a1, ...a2], p, now), ['A1', 'A2']), false);
+  // mixing: 4 common A2 words, then 1 A1 word that's left, in every lesson of 5
+  const o = overview([...a1, ...a2], { ...p, dailyNew: 20 }, now);
+  assert.deepEqual(o.lessonsAvailable.slice(0, 10).map((w) => w.level),
+    ['A2', 'A2', 'A2', 'A2', 'A1', 'A2', 'A2', 'A2', 'A2', 'A1']);
+  assert.deepEqual(o.lessonsAvailable.slice(0, 5).map((w) => w.id), ['B0', 'B1', 'B2', 'B3', 'A8']);
 });
 
 console.log(`\n${passed} tests passed`);

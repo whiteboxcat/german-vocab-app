@@ -27,6 +27,7 @@ export const emptyProgress = (now: number): Progress => ({
 });
 
 /** Teaching order: CEFR level, then how common the word is, then nouns/verbs alternating naturally. */
+/** Teaching order: level by level, most common words first. */
 export function sortWords(words: Word[]): Word[] {
   const lvl = (w: Word) => {
     const i = CEFR_ORDER.indexOf(w.level ?? '');
@@ -38,6 +39,37 @@ export function sortWords(words: Word[]): Word[] {
       lvl(a) - lvl(b) ||
       (a.rank ?? 1e9) - (b.rank ?? 1e9) ||
       headword(a).localeCompare(headword(b), 'de'));
+}
+
+/**
+ * Once a newer level is open, every CATCH_UP_EVERY-th new word (the last one of each lesson) is a word
+ * left over from the levels below; the rest are the newest level's most common words.
+ */
+export const CATCH_UP_EVERY = 5;
+export function lessonOrder(unlearned: Word[]): Word[] {
+  if (!unlearned.length) return unlearned;
+  const newest = unlearned.reduce((m, w) => (CEFR_ORDER.indexOf(w.level ?? '') > CEFR_ORDER.indexOf(m) ? w.level ?? m : m), unlearned[0].level ?? '');
+  const main = unlearned.filter((w) => w.level === newest);
+  const older = unlearned.filter((w) => w.level !== newest);
+  if (!older.length || !main.length) return unlearned;
+  const out: Word[] = [];
+  let i = 0; let j = 0;
+  while (i < main.length || j < older.length) {
+    const catchUp = out.length % CATCH_UP_EVERY === CATCH_UP_EVERY - 1;
+    if ((catchUp && j < older.length) || i >= main.length) out.push(older[j++]);
+    else out.push(main[i++]);
+  }
+  return out;
+}
+
+/** The next CEFR level opens once this share of the newest open level has had its lesson. */
+export const OPEN_NEXT_AT = 0.8;
+export function nextLevelReady(o: Pick<Overview, 'byCefr'>, openLevels: string[]): boolean {
+  const newest = CEFR_ORDER.filter((l) => openLevels.includes(l)).pop();
+  if (!newest) return false;
+  const lv = o.byCefr.find((c) => c.cefr === newest);
+  if (!lv || lv.total === 0) return true;    // nothing of this type in the level: move on
+  return lv.learned >= Math.ceil(OPEN_NEXT_AT * lv.total);
 }
 
 /** A word is passed when every one of its facets has left the learning steps. */
@@ -80,7 +112,7 @@ export function overview(words: Word[], p: Progress, now: number): Overview {
   const dailyNew = p.dailyNew ?? DAILY_NEW_DEFAULT;
   const today = dayStart(now);
   const newToday = Object.values(p.learnedAt ?? {}).filter((t) => t >= today && t < today + DAY).length;
-  const unlearned = sorted.filter((w) => !learnedSet.has(wordKey(w)));
+  const unlearned = lessonOrder(sorted.filter((w) => !learnedSet.has(wordKey(w))));
   const lessonsWait: Overview['lessonsWait'] = !unlearned.length ? 'all'
     : reviewsDue.length > REVIEW_CAP ? 'reviews'
     : newToday >= dailyNew ? 'daily' : null;

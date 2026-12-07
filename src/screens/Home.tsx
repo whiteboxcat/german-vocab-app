@@ -153,7 +153,7 @@ export function Home({ o, typeTotal, focusLabel, onChangeFocus, openLevels, offl
                 <View style={styles.cefrRow}>
                   <T style={styles.cefrName}>{cefr}</T>
                   <T style={styles.sub}>
-                    {isOpen ? `${learned} of ${total} words` : `${total} words · opens after the level before`}
+                    {isOpen ? `${learned} of ${total} words` : `${total} words · opens at 80% of the level before`}
                   </T>
                 </View>
                 <Bar value={isOpen && total ? learned / total : 0} tint={color.das} />
